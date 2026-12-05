@@ -10,12 +10,18 @@ import {
   searchCatalogWithIntent,
 } from './data/catalog';
 import { JOURNAL_ARTICLES, JournalArticle } from './data/journal';
+import {
+  SEO_301_REDIRECTS,
+  SOLUTION_HUBS,
+  SolutionHubPage,
+} from './data/seoStrategy';
 import { AppProvider, useApp } from './context/AppContext';
 import {
   applyCategorySeo,
   applyHomeSeo,
   applyJournalSeo,
   applyNotFoundSeo,
+  applySolutionSeo,
   stripLocalePrefix,
 } from './utils/seo';
 import { initGoogleAnalytics } from './utils/analytics';
@@ -43,6 +49,11 @@ const ProductDetailView = lazy(() =>
 );
 const JournalView = lazy(() =>
   import('./components/JournalView').then((m) => ({ default: m.JournalView }))
+);
+const SolutionLandingView = lazy(() =>
+  import('./components/SolutionLandingView').then((m) => ({
+    default: m.SolutionLandingView,
+  }))
 );
 const NotFoundView = lazy(() =>
   import('./components/NotFoundView').then((m) => ({ default: m.NotFoundView }))
@@ -117,6 +128,7 @@ function MainStorefront() {
     active: boolean;
     articleSlug?: string;
   }>({ active: false });
+  const [activeSolution, setActiveSolution] = useState<SolutionHubPage | null>(null);
   const [notFoundPath, setNotFoundPath] = useState<string | null>(null);
   const [quick3D, setQuick3D] = useState<{
     product: CatalogProduct;
@@ -152,7 +164,14 @@ function MainStorefront() {
 
     const syncFromPath = () => {
       const { cleanPath } = stripLocalePrefix(window.location.pathname);
-      const path = cleanPath.length > 1 ? cleanPath.replace(/\/+$/, '') : cleanPath;
+      let path = cleanPath.length > 1 ? cleanPath.replace(/\/+$/, '') : cleanPath;
+
+      const matchedRedirect = SEO_301_REDIRECTS.find((r) => r.from === path);
+      if (matchedRedirect) {
+        window.history.replaceState({}, '', matchedRedirect.to);
+        path = matchedRedirect.to;
+      }
+
       const params = new URLSearchParams(window.location.search);
       const qParam = params.get('q');
       if (qParam) setSearchQuery(qParam);
@@ -165,27 +184,38 @@ function MainStorefront() {
             window.history.replaceState({}, '', `/urunler/${found.slug}`);
           }
           setNotFoundPath(null);
+          setActiveSolution(null);
           setActiveJournal({ active: false });
           setActiveProduct({ product: found });
           return;
         }
         setActiveProduct(null);
+        setActiveSolution(null);
         setActiveJournal({ active: false });
         setNotFoundPath(window.location.pathname);
         applyNotFoundSeo(window.location.pathname);
         return;
       }
 
+      const matchedSolution = SOLUTION_HUBS.find((s) => `/${s.slug}` === path);
+      if (matchedSolution) {
+        const featured = matchedSolution.featuredProductSlugs
+          .map((s) => CATALOG_PRODUCTS.find((p) => p.slug === s))
+          .filter((p): p is CatalogProduct => Boolean(p));
+        setNotFoundPath(null);
+        setActiveJournal({ active: false });
+        setActiveProduct(null);
+        setActiveSolution(matchedSolution);
+        applySolutionSeo(matchedSolution, featured);
+        return;
+      }
+
       if (path.startsWith('/kategori/')) {
-        let rawSlug = path.replace('/kategori/', '');
-        if (rawSlug === 'otel-spa' || rawSlug === 'wellness-kurumsal') {
-          rawSlug = 'otel-wellness-kurumsal';
-          window.history.replaceState({}, '', '/kategori/otel-wellness-kurumsal');
-        }
-        const slug = rawSlug as ProductCategorySlug;
+        const slug = path.replace('/kategori/', '') as ProductCategorySlug;
         const cat = CATEGORIES.find((c) => c.slug === slug);
         if (cat) {
           setNotFoundPath(null);
+          setActiveSolution(null);
           setActiveJournal({ active: false });
           setActiveProduct(null);
           setSelectedCategory(cat.slug);
@@ -193,6 +223,7 @@ function MainStorefront() {
           return;
         }
         setActiveProduct(null);
+        setActiveSolution(null);
         setActiveJournal({ active: false });
         setNotFoundPath(window.location.pathname);
         applyNotFoundSeo(window.location.pathname);
@@ -201,6 +232,7 @@ function MainStorefront() {
 
       if (path === '/rehber') {
         setNotFoundPath(null);
+        setActiveSolution(null);
         setActiveProduct(null);
         setActiveJournal({ active: true });
         applyJournalSeo();
@@ -212,12 +244,14 @@ function MainStorefront() {
         const article = JOURNAL_ARTICLES.find((a) => a.slug === slug);
         if (article) {
           setNotFoundPath(null);
+          setActiveSolution(null);
           setActiveProduct(null);
           setActiveJournal({ active: true, articleSlug: article.slug });
           applyJournalSeo(article);
           return;
         }
         setActiveProduct(null);
+        setActiveSolution(null);
         setActiveJournal({ active: false });
         setNotFoundPath(window.location.pathname);
         applyNotFoundSeo(window.location.pathname);
@@ -226,6 +260,7 @@ function MainStorefront() {
 
       if (path === '/' || path === '') {
         setNotFoundPath(null);
+        setActiveSolution(null);
         setActiveJournal({ active: false });
         setActiveProduct(null);
         setSelectedCategory('all');
@@ -234,6 +269,7 @@ function MainStorefront() {
       }
 
       setActiveProduct(null);
+      setActiveSolution(null);
       setActiveJournal({ active: false });
       setNotFoundPath(window.location.pathname);
       applyNotFoundSeo(window.location.pathname);
@@ -250,6 +286,7 @@ function MainStorefront() {
     endShape?: MatEndShape
   ) => {
     setNotFoundPath(null);
+    setActiveSolution(null);
     setActiveJournal({ active: false });
     window.history.pushState({}, '', `/urunler/${product.slug}`);
     setActiveProduct({ product, colorHex, endShape });
@@ -257,32 +294,30 @@ function MainStorefront() {
 
   const navigateToCategory = (slug: ProductCategorySlug | 'all') => {
     setNotFoundPath(null);
+    setActiveSolution(null);
     setActiveJournal({ active: false });
     setActiveProduct(null);
     setSelectedCategory(slug);
     setSelectedMaterial('all');
-    const isHub = ECOSYSTEM_HUBS.some((h) => h.slug === slug);
     if (slug === 'all') {
       window.history.pushState({}, '', '/');
       applyHomeSeo(CATALOG_PRODUCTS, FAQS);
+      setTimeout(() => {
+        document.getElementById('catalog-section')?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
     } else {
       const cat = CATEGORIES.find((c) => c.slug === slug);
       window.history.pushState({}, '', `/kategori/${slug}`);
       if (cat) {
         applyCategorySeo(cat, getProductsForCategory(slug));
       }
-    }
-    if (isHub) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      setTimeout(() => {
-        document.getElementById('catalog-section')?.scrollIntoView({ behavior: 'smooth' });
-      }, 60);
     }
   };
 
   const navigateToJournal = (article?: JournalArticle) => {
     setNotFoundPath(null);
+    setActiveSolution(null);
     setActiveProduct(null);
     const targetPath = article ? `/rehber/${article.slug}` : '/rehber';
     window.history.pushState({}, '', targetPath);
@@ -291,8 +326,24 @@ function MainStorefront() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const navigateToSolution = (slug: SolutionHubPage['slug']) => {
+    const hub = SOLUTION_HUBS.find((s) => s.slug === slug);
+    if (!hub) return;
+    const featured = hub.featuredProductSlugs
+      .map((s) => CATALOG_PRODUCTS.find((p) => p.slug === s))
+      .filter((p): p is CatalogProduct => Boolean(p));
+    setNotFoundPath(null);
+    setActiveJournal({ active: false });
+    setActiveProduct(null);
+    window.history.pushState({}, '', `/${hub.slug}`);
+    setActiveSolution(hub);
+    applySolutionSeo(hub, featured);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const navigateHome = (anchor?: string) => {
     setNotFoundPath(null);
+    setActiveSolution(null);
     setActiveJournal({ active: false });
     setActiveProduct(null);
     setSelectedCategory('all');
@@ -308,7 +359,7 @@ function MainStorefront() {
   };
 
   const focusSearch = () => {
-    if (activeProduct || activeJournal.active || notFoundPath) {
+    if (activeProduct || activeJournal.active || activeSolution || notFoundPath) {
       navigateHome('catalog-section');
       setTimeout(() => searchInputRef.current?.focus(), 250);
     } else {
@@ -321,6 +372,14 @@ function MainStorefront() {
 
   const activeEcosystemHub = useMemo(
     () => ECOSYSTEM_HUBS.find((h) => h.slug === selectedCategory) || null,
+    [selectedCategory]
+  );
+
+  const activeCategoryInfo = useMemo(
+    () =>
+      selectedCategory === 'all'
+        ? null
+        : CATEGORIES.find((c) => c.slug === selectedCategory) || null,
     [selectedCategory]
   );
 
@@ -372,6 +431,19 @@ function MainStorefront() {
               onOpenContact={() => setLegalDoc('contact')}
             />
           </Suspense>
+        ) : activeSolution ? (
+          <Suspense fallback={null}>
+            <SolutionLandingView
+              hub={activeSolution}
+              onBackHome={() => navigateHome()}
+              onGoPackageBuilder={() => navigateHome('package-builder')}
+              onSelectCategory={(catSlug) => navigateToCategory(catSlug)}
+              onSelectSolution={navigateToSolution}
+              onSelectArticle={navigateToJournal}
+              onSelectProduct={navigateToProduct}
+              onOpenQuick3D={(p, c, s) => setQuick3D({ product: p, colorHex: c, endShape: s })}
+            />
+          </Suspense>
         ) : activeJournal.active ? (
           <Suspense fallback={null}>
             <JournalView
@@ -380,6 +452,8 @@ function MainStorefront() {
               onSelectArticle={navigateToJournal}
               onSelectJournalIndex={() => navigateToJournal()}
               onSelectProduct={navigateToProduct}
+              onSelectCategory={(catSlug) => navigateToCategory(catSlug)}
+              onSelectSolution={navigateToSolution}
             />
           </Suspense>
         ) : activeProduct ? (
@@ -404,11 +478,56 @@ function MainStorefront() {
           />
         ) : (
           <>
-            {/* Hero Section — Editorial Headline, Subtext & Christmas Hero Unrolling Animation */}
-            <section
-              id="hero-showcase"
-              className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-6 pb-12 sm:pt-10 sm:pb-16"
-            >
+            {activeCategoryInfo ? (
+              <section
+                id="category-header-band"
+                className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-6 pb-8 border-b border-[#1C1917]/10 space-y-4"
+              >
+                <nav
+                  aria-label="Breadcrumb"
+                  className="flex flex-wrap items-center justify-between gap-4 text-xs text-[#57534E]"
+                >
+                  <div className="flex items-center gap-2">
+                    <a
+                      href="/"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateHome();
+                      }}
+                      className="hover:text-[#1C1917]"
+                    >
+                      Ana Sayfa
+                    </a>
+                    <span aria-hidden="true">/</span>
+                    <span className="text-[#1C1917] font-medium">{activeCategoryInfo.name}</span>
+                  </div>
+                  <a
+                    href="/"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigateHome();
+                    }}
+                    className="font-medium text-[#31254D] hover:underline"
+                  >
+                    ← Tüm Koleksiyona Dön
+                  </a>
+                </nav>
+                <div className="max-w-3xl space-y-2">
+                  <h1 className="font-display text-3xl sm:text-5xl font-semibold text-[#1C1917] leading-[1.08]">
+                    {activeCategoryInfo.name}
+                  </h1>
+                  <p className="text-sm sm:text-base text-[#57534E] leading-relaxed">
+                    {activeCategoryInfo.description}
+                  </p>
+                </div>
+              </section>
+            ) : (
+              <>
+                {/* Hero Section — Editorial Headline, Subtext & Christmas Hero Unrolling Animation */}
+                <section
+                  id="hero-showcase"
+                  className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-6 pb-12 sm:pt-10 sm:pb-16"
+                >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-5 flex flex-col justify-center space-y-5">
                   <h1 className="font-display text-3xl sm:text-5xl lg:text-[48px] font-semibold text-[#1C1917] leading-[1.08]">
@@ -515,7 +634,7 @@ function MainStorefront() {
                     </div>
 
                     <a
-                      href={`/kategori/${hub.slug}`}
+                      href={hub.slug ? `/kategori/${hub.slug}` : '/'}
                       onClick={(e) => {
                         e.preventDefault();
                         navigateToCategory(hub.slug);
@@ -528,15 +647,17 @@ function MainStorefront() {
                 </article>
               ))}
             </section>
+              </>
+            )}
 
             {/* Boxless Product Catalog */}
-            <section id="catalog-section" className="max-w-[1280px] mx-auto px-4 sm:px-6 pb-16 pt-4">
+            <section id="catalog-section" className="max-w-[1280px] mx-auto px-4 sm:px-6 pb-16 pt-8">
               {/* Heading + Minimal Search & Grid Switcher */}
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-6">
                 <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#1C1917]">
                   {selectedCategory === 'all'
                     ? 'Ürün Koleksiyonu'
-                    : CATEGORIES.find((c) => c.slug === selectedCategory)?.name}
+                    : `${CATEGORIES.find((c) => c.slug === selectedCategory)?.name} Koleksiyonu`}
                 </h2>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-5 w-full lg:w-auto">
@@ -875,7 +996,7 @@ function MainStorefront() {
       {/* Step 13: Minimal Footer */}
       <footer className="bg-[#1C1917] text-[#FAF8F5] pt-12 pb-8 relative">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-10 border-b border-white/10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 pb-10 border-b border-white/10">
             <div className="space-y-2.5">
               <div className="inline-flex flex-col w-fit leading-none">
                 <p className="font-display text-2xl font-semibold">YOGA MAT TÜRKİYE</p>
@@ -911,6 +1032,23 @@ function MainStorefront() {
               >
                 Rehber ve Journal
               </a>
+            </nav>
+
+            <nav aria-label="Kurumsal Çözümler" className="space-y-2 text-xs">
+              <p className="font-semibold text-white mb-2">Kurumsal &amp; Toplu Tedarik</p>
+              {SOLUTION_HUBS.map((sol) => (
+                <a
+                  key={sol.slug}
+                  href={`/${sol.slug}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToSolution(sol.slug);
+                  }}
+                  className="block text-white/70 hover:text-white cursor-pointer"
+                >
+                  {sol.title}
+                </a>
+              ))}
             </nav>
 
             <div className="space-y-2 text-xs">

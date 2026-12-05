@@ -27,12 +27,26 @@ export default defineConfig(() => {
           }
           if (fs.existsSync(distDir)) {
             const {buildRobotsTxt, buildSitemapXml} = await import('./src/server/seoFiles.ts');
+            const {getPrerenderRoutes, renderSeoHtmlForPath} = await import('./src/server/seoHtml.ts');
             fs.writeFileSync(path.join(distDir, 'robots.txt'), buildRobotsTxt(), 'utf-8');
             fs.writeFileSync(path.join(distDir, 'sitemap.xml'), buildSitemapXml(), 'utf-8');
             const publicDir = path.resolve(__dirname, 'public');
             if (fs.existsSync(publicDir)) {
               fs.writeFileSync(path.join(publicDir, 'robots.txt'), buildRobotsTxt(), 'utf-8');
               fs.writeFileSync(path.join(publicDir, 'sitemap.xml'), buildSitemapXml(), 'utf-8');
+            }
+            const baseIndexPath = path.join(distDir, 'index.html');
+            if (fs.existsSync(baseIndexPath)) {
+              const rawTemplate = fs.readFileSync(baseIndexPath, 'utf-8');
+              for (const route of getPrerenderRoutes()) {
+                const {html} = renderSeoHtmlForPath(rawTemplate, route);
+                const outFile =
+                  route === '/'
+                    ? baseIndexPath
+                    : path.join(distDir, route.replace(/^\//, ''), 'index.html');
+                fs.mkdirSync(path.dirname(outFile), {recursive: true});
+                fs.writeFileSync(outFile, html, 'utf-8');
+              }
             }
           }
         },

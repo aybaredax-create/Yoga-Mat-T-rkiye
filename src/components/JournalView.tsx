@@ -1,7 +1,8 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, MessageCircle } from 'lucide-react';
-import { CATALOG_PRODUCTS, CatalogProduct } from '../data/catalog';
+import { CATALOG_PRODUCTS, CATEGORIES, CatalogProduct, ProductCategorySlug } from '../data/catalog';
 import { JOURNAL_ARTICLES, JournalArticle } from '../data/journal';
+import { SOLUTION_HUBS, SolutionHubPage } from '../data/seoStrategy';
 import {
   buildCorporateQuoteMessage,
   buildWhatsAppUrl,
@@ -14,6 +15,8 @@ interface JournalViewProps {
   onSelectArticle: (article: JournalArticle) => void;
   onSelectJournalIndex: () => void;
   onSelectProduct: (product: CatalogProduct) => void;
+  onSelectCategory?: (slug: ProductCategorySlug) => void;
+  onSelectSolution?: (slug: SolutionHubPage['slug']) => void;
 }
 
 export const JournalView: React.FC<JournalViewProps> = ({
@@ -22,6 +25,8 @@ export const JournalView: React.FC<JournalViewProps> = ({
   onSelectArticle,
   onSelectJournalIndex,
   onSelectProduct,
+  onSelectCategory,
+  onSelectSolution,
 }) => {
   const activeArticle = articleSlug
     ? JOURNAL_ARTICLES.find((a) => a.slug === articleSlug)
@@ -31,6 +36,12 @@ export const JournalView: React.FC<JournalViewProps> = ({
     const relatedProducts = CATALOG_PRODUCTS.filter((p) =>
       activeArticle.relatedProductSlugs.includes(p.slug)
     );
+    const relatedCategories = (activeArticle.relatedCategorySlugs || [])
+      .map((slug) => CATEGORIES.find((c) => c.slug === slug))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+    const relatedSolutions = (activeArticle.relatedSolutionSlugs || [])
+      .map((slug) => SOLUTION_HUBS.find((s) => s.slug === slug))
+      .filter((s): s is SolutionHubPage => Boolean(s));
 
     return (
       <section className="max-w-[960px] mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -76,7 +87,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
           </a>
         </nav>
 
-        <article className="bg-white border border-[#1C1917]/10 rounded-xl p-6 sm:p-10 space-y-6">
+        <article className="bg-white border-b border-[#1C1917]/10 pb-8 space-y-8">
           <header className="space-y-3 border-b border-[#1C1917]/8 pb-6">
             <p className="text-xs font-semibold uppercase tracking-wide text-[#31254D]">
               {activeArticle.category}
@@ -104,12 +115,98 @@ export const JournalView: React.FC<JournalViewProps> = ({
             ))}
           </div>
 
+          {activeArticle.tableHeaders && activeArticle.tableRows && (
+            <div className="pt-2 space-y-3">
+              <h2 className="font-display text-xl font-semibold text-[#1C1917]">
+                Karşılaştırma &amp; Teknik Özet
+              </h2>
+              <div className="overflow-x-auto border-y border-[#1C1917]/12">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-[#1C1917]/12 text-[#31254D] font-semibold">
+                      {activeArticle.tableHeaders.map((h) => (
+                        <th key={h} className="py-3 pr-4">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1C1917]/8 text-[#57534E]">
+                    {activeArticle.tableRows.map((row, idx) => (
+                      <tr key={idx}>
+                        {row.map((cell, cIdx) => (
+                          <td
+                            key={cIdx}
+                            className={`py-2.5 pr-4 ${cIdx === 0 ? 'font-medium text-[#1C1917]' : ''}`}
+                          >
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {activeArticle.faqs && activeArticle.faqs.length > 0 && (
+            <div className="pt-2 space-y-3">
+              <h2 className="font-display text-xl font-semibold text-[#1C1917]">
+                Sık Sorulan Sorular
+              </h2>
+              <div className="divide-y divide-[#1C1917]/10 border-y border-[#1C1917]/10">
+                {activeArticle.faqs.map((faq) => (
+                  <div key={faq.q} className="py-3.5 space-y-1">
+                    <h3 className="text-sm font-semibold text-[#1C1917]">{faq.q}</h3>
+                    <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">{faq.a}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(relatedCategories.length > 0 || relatedSolutions.length > 0) && (
+            <div className="pt-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+              {relatedCategories.map((cat) => (
+                <a
+                  key={cat.slug}
+                  href={`/kategori/${cat.slug}`}
+                  onClick={(e) => {
+                    if (onSelectCategory) {
+                      e.preventDefault();
+                      onSelectCategory(cat.slug);
+                    }
+                  }}
+                  className="font-semibold text-[#31254D] hover:underline"
+                >
+                  {cat.name} ↗
+                </a>
+              ))}
+              {relatedSolutions.map((sol) => (
+                <a
+                  key={sol.slug}
+                  href={`/${sol.slug}`}
+                  onClick={(e) => {
+                    if (onSelectSolution) {
+                      e.preventDefault();
+                      onSelectSolution(sol.slug);
+                    }
+                  }}
+                  className="font-semibold text-[#881837] hover:underline"
+                >
+                  {sol.title} ↗
+                </a>
+              ))}
+            </div>
+          )}
+
           {relatedProducts.length > 0 && (
             <div className="pt-6 border-t border-[#1C1917]/8 space-y-3">
               <h2 className="font-display text-xl font-semibold text-[#1C1917]">
                 İlgili Katalog Ürünleri
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {relatedProducts.map((prod) => (
                   <a
                     key={prod.id}
@@ -118,7 +215,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
                       e.preventDefault();
                       onSelectProduct(prod);
                     }}
-                    className="p-4 rounded-lg border border-[#1C1917]/10 hover:border-[#31254D]/50 bg-[#FAF8F5] flex items-center justify-between gap-3 transition-colors"
+                    className="py-3 px-4 border-b border-[#1C1917]/12 hover:border-[#31254D] bg-[#FAF9F7] flex items-center justify-between gap-3 transition-colors"
                   >
                     <div>
                       <p className="text-sm font-semibold text-[#1C1917]">{prod.name}</p>
@@ -133,15 +230,15 @@ export const JournalView: React.FC<JournalViewProps> = ({
             </div>
           )}
 
-          <div className="pt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#1C1917]/8">
+          <div className="pt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[#1C1917]/8">
             <a
               href={buildWhatsAppUrl(buildCorporateQuoteMessage(activeArticle.title))}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold rounded-lg transition-colors"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#166534] hover:underline"
             >
               <MessageCircle className="w-4 h-4" />
-              WhatsApp ile Danış ({WHATSAPP_NUMBER_DISPLAY})
+              WhatsApp ile Danış ({WHATSAPP_NUMBER_DISPLAY}) ↗
             </a>
             <a
               href="/"
@@ -186,11 +283,11 @@ export const JournalView: React.FC<JournalViewProps> = ({
         </a>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {JOURNAL_ARTICLES.map((article) => (
           <article
             key={article.slug}
-            className="bg-white border border-[#1C1917]/10 rounded-xl p-6 flex flex-col justify-between gap-4 hover:border-[#31254D]/40 transition-colors"
+            className="pb-6 border-b border-[#1C1917]/10 flex flex-col justify-between gap-4"
           >
             <div className="space-y-2.5">
               <div className="flex items-center gap-1.5 text-xs font-medium text-[#31254D]">
@@ -219,7 +316,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
                 e.preventDefault();
                 onSelectArticle(article);
               }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#31254D] hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#31254D] hover:underline w-fit"
             >
               <span>Rehberi İncele</span>
               <ArrowRight className="w-3.5 h-3.5" />

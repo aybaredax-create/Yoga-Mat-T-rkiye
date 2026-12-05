@@ -45,16 +45,25 @@
     <script type="application/ld+json" id="org-jsonld">
       {
         "@context": "https://schema.org",
-        "@type": "OnlineStore",
+        "@type": ["Organization", "OnlineStore"],
         "name": "YOGA MAT TÜRKİYE",
-        "alternateName": "Yoga Mat Türkiye",
+        "alternateName": "Yoga Mat Türkiye By Eda",
         "url": "https://yogamatturkiye.com.tr",
         "logo": "https://yogamatturkiye.com.tr/assets/ymt-logo-emblem.png",
+        "areaServed": {
+          "@type": "Country",
+          "name": "Türkiye"
+        },
+        "address": {
+          "@type": "PostalAddress",
+          "addressCountry": "TR"
+        },
         "sameAs": ["https://www.instagram.com/yogamatturkiye/"],
         "contactPoint": {
           "@type": "ContactPoint",
           "telephone": "+90-543-933-69-16",
           "contactType": "sales",
+          "areaServed": "TR",
           "url": "https://wa.me/905439336916",
           "availableLanguage": ["Turkish", "English"]
         }
@@ -66,7 +75,15 @@
         "@type": "WebSite",
         "name": "YOGA MAT TÜRKİYE",
         "url": "https://yogamatturkiye.com.tr",
-        "inLanguage": "tr-TR"
+        "inLanguage": "tr-TR",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": {
+            "@type": "EntryPoint",
+            "urlTemplate": "https://yogamatturkiye.com.tr/?q={search_term_string}"
+          },
+          "query-input": "required name=search_term_string"
+        }
       }
     </script>
   </head>

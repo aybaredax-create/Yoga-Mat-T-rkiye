@@ -5,8 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
-import { CATALOG_PRODUCTS, CATEGORIES } from './src/data/catalog.ts';
-import { JOURNAL_ARTICLES } from './src/data/journal.ts';
+import { CATALOG_PRODUCTS } from './src/data/catalog.ts';
 import {
   buildPlixieSystemInstruction,
   buildVerifiedPlixieReply,
@@ -17,6 +16,7 @@ import {
   validateLogoAttachment,
 } from './src/server/quoteEmailService.ts';
 import { buildRobotsTxt, buildSitemapXml } from './src/server/seoFiles.ts';
+import { checkRedirectPath, renderSeoHtmlForPath } from './src/server/seoHtml.ts';
 
 dotenv.config();
 
@@ -401,13 +401,33 @@ async function startServer() {
     return host ? `${req.protocol}://${host}` : '';
   };
 
-  // SEO Infrastructure: canonical robots.txt & dynamic sitemap.xml
+  // SEO Infrastructure: canonical robots.txt, dynamic sitemap.xml, AI llms.txt & 301 redirects
   app.get('/robots.txt', (_req, res) => {
     res.type('text/plain; charset=utf-8').send(buildRobotsTxt());
   });
 
   app.get('/sitemap.xml', (_req, res) => {
     res.type('application/xml; charset=utf-8').send(buildSitemapXml());
+  });
+
+  app.get('/llms.txt', (_req, res) => {
+    const llmsPath = path.resolve(process.cwd(), 'public', 'llms.txt');
+    if (fs.existsSync(llmsPath)) {
+      res.type('text/plain; charset=utf-8').sendFile(llmsPath);
+    } else {
+      res.status(404).type('text/plain; charset=utf-8').send('Not Found');
+    }
+  });
+
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    if (req.path.startsWith('/api/') || req.path.startsWith('/assets/')) return next();
+    const redirectTarget = checkRedirectPath(req.path);
+    if (redirectTarget) {
+      res.redirect(301, redirectTarget);
+      return;
+    }
+    next();
   });
 
   app.get('/api/health', (_req, res) => {
@@ -1242,40 +1262,56 @@ async function startServer() {
     }
   });
 
-  // Vite dev middleware or static dist serving
+  // Vite dev middleware or static dist serving with crawlable per-route SEO HTML
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
-      appType: 'spa',
+      appType: 'custom',
     });
     app.use(vite.middlewares);
-  } else {
-    const isKnownSpaRoute = (reqPath: string): boolean => {
-      const clean = reqPath.replace(/^\/(tr)(?:\/|$)/i, '/').replace(/\/+$/, '') || '/';
-      if (clean === '/' || clean === '/rehber') return true;
-      if (clean.startsWith('/urunler/') || clean.startsWith('/urun/')) {
-        const slug = clean.replace(/^\/urunler?\//, '');
-        return CATALOG_PRODUCTS.some((p) => p.slug === slug);
-      }
-      if (clean.startsWith('/kategori/')) {
-        const slug = clean.replace('/kategori/', '');
-        return CATEGORIES.some((c) => c.slug === slug);
-      }
-      if (clean.startsWith('/rehber/')) {
-        const slug = clean.replace('/rehber/', '');
-        return JOURNAL_ARTICLES.some((a) => a.slug === slug);
-      }
-      return false;
-    };
 
-    const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (req, res) => {
-      if (!isKnownSpaRoute(req.path)) {
-        res.status(404);
+    app.get('*', async (req, res, next) => {
+      if (req.path.startsWith('/api/') || /\.[a-z0-9]+$/i.test(req.path)) {
+        return next();
       }
-      res.sendFile(path.join(distDir, 'index.html'));
+      try {
+        const templatePath = path.resolve(process.cwd(), 'index.html');
+        const rawTemplate = fs.readFileSync(templatePath, 'utf-8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
+        const rendered = renderSeoHtmlForPath(transformed, req.path);
+        if (rendered.redirectTo) {
+          res.redirect(301, rendered.redirectTo);
+          return;
+        }
+        res
+          .status(rendered.status)
+          .set({ 'Content-Type': 'text/html; charset=utf-8' })
+          .end(rendered.html);
+      } catch (err) {
+        next(err);
+      }
+    });
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    const templateHtml = fs.existsSync(path.join(distDir, 'index.html'))
+      ? fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8')
+      : '';
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api/') || /\.[a-z0-9]+$/i.test(req.path)) {
+        return next();
+      }
+      if (!templateHtml) {
+        res.status(500).send('Build output not found.');
+        return;
+      }
+      const rendered = renderSeoHtmlForPath(templateHtml, req.path);
+      if (rendered.redirectTo) {
+        res.redirect(301, rendered.redirectTo);
+        return;
+      }
+      res.status(rendered.status).type('text/html; charset=utf-8').send(rendered.html);
     });
   }
 

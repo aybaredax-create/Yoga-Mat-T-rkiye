@@ -1,7 +1,9 @@
 import { CATALOG_PRODUCTS, CATEGORIES } from '../data/catalog.ts';
 import { JOURNAL_ARTICLES } from '../data/journal.ts';
+import { SOLUTION_HUBS } from '../data/seoStrategy.ts';
 
 export const CANONICAL_SITE_URL = 'https://yogamatturkiye.com.tr';
+const SITEMAP_LASTMOD = '2026-12-05';
 
 export function buildRobotsTxt(): string {
   return [
@@ -26,16 +28,21 @@ function escapeXml(value: string): string {
 export function buildSitemapXml(): string {
   const entries: { loc: string; changefreq: string; priority: string }[] = [
     { loc: `${CANONICAL_SITE_URL}/`, changefreq: 'weekly', priority: '1.0' },
-    { loc: `${CANONICAL_SITE_URL}/rehber`, changefreq: 'monthly', priority: '0.7' },
+    ...SOLUTION_HUBS.map((s) => ({
+      loc: `${CANONICAL_SITE_URL}/${s.slug}`,
+      changefreq: 'weekly',
+      priority: '0.9',
+    })),
     ...CATEGORIES.map((c) => ({
       loc: `${CANONICAL_SITE_URL}/kategori/${c.slug}`,
       changefreq: 'weekly',
       priority: '0.8',
     })),
+    { loc: `${CANONICAL_SITE_URL}/rehber`, changefreq: 'weekly', priority: '0.7' },
     ...JOURNAL_ARTICLES.map((a) => ({
       loc: `${CANONICAL_SITE_URL}/rehber/${a.slug}`,
       changefreq: 'monthly',
-      priority: '0.6',
+      priority: '0.7',
     })),
     ...CATALOG_PRODUCTS.map((p) => ({
       loc: `${CANONICAL_SITE_URL}/urunler/${p.slug}`,
@@ -47,7 +54,7 @@ export function buildSitemapXml(): string {
   const urlTags = entries
     .map(
       (entry) =>
-        `  <url>\n    <loc>${escapeXml(entry.loc)}</loc>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>`
+        `  <url>\n    <loc>${escapeXml(entry.loc)}</loc>\n    <lastmod>${SITEMAP_LASTMOD}</lastmod>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>`
     )
     .join('\n');
 

@@ -1,8 +1,22 @@
 {
+  "redirects": [
+    { "source": "/kategori/otel-spa", "destination": "/kategori/otel-wellness-kurumsal", "statusCode": 301 },
+    { "source": "/kategori/wellness-kurumsal", "destination": "/kategori/otel-wellness-kurumsal", "statusCode": 301 },
+    { "source": "/urun/:slug", "destination": "/urunler/:slug", "statusCode": 301 },
+    { "source": "/yoga-matlari", "destination": "/kategori/yoga-matlari", "statusCode": 301 },
+    { "source": "/pilates-matlari", "destination": "/kategori/pilates-mati", "statusCode": 301 },
+    { "source": "/pilates-ekipmanlari", "destination": "/kategori/pilates-matlari-ve-ekipmanlari", "statusCode": 301 },
+    { "source": "/yoga-aksesuarlari", "destination": "/kategori/tasima-ve-aksesuar", "statusCode": 301 },
+    { "source": "/fitness-ekipmanlari", "destination": "/kategori/agirlik-ve-denge", "statusCode": 301 },
+    { "source": "/yoga-studyo-ekipmanlari", "destination": "/kategori/yoga-studyolari", "statusCode": 301 },
+    { "source": "/pilates-studyo-ekipmanlari", "destination": "/kategori/pilates-studyolari", "statusCode": 301 },
+    { "source": "/otel-wellness-ekipmanlari", "destination": "/kategori/otel-wellness-kurumsal", "statusCode": 301 }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/robots.txt", "destination": "/robots.txt" },
     { "source": "/sitemap.xml", "destination": "/sitemap.xml" },
+    { "source": "/llms.txt", "destination": "/llms.txt" },
     { "source": "/assets/(.*)", "destination": "/assets/$1" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]

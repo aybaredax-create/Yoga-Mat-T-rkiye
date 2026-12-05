@@ -473,6 +473,117 @@ function drawTinyReindeerAccent(
 }
 
 /**
+ * Draws a tiny, refined red-and-white holiday gloved pointing cursor hint.
+ * Origin (0,0) aligns with the fingertip contact point.
+ */
+function drawFestiveGloveCursor(
+  ctx: CanvasRenderingContext2D,
+  tipX: number,
+  tipY: number,
+  pressAmount: number,
+  rippleProgress: number,
+  opacity: number
+) {
+  if (opacity <= 0.01) return;
+
+  ctx.save();
+  ctx.globalAlpha = opacity;
+
+  // Delicate tap ripple radiating from fingertip on click
+  if (rippleProgress > 0 && rippleProgress < 1) {
+    const r = lerp(3.5, 17.5, easeOutCubic(rippleProgress));
+    const rAlpha = (1 - rippleProgress) * 0.78;
+    ctx.save();
+    ctx.strokeStyle = `rgba(49, 37, 77, ${rAlpha * 0.65})`;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, r + 0.7, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(250, 248, 245, ${rAlpha})`;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Subtle tactile press translation & balanced editorial scale
+  const pressOffset = pressAmount * 1.8;
+  const scale = 1.45 * (1 - pressAmount * 0.085);
+
+  ctx.translate(tipX + pressOffset * 0.5, tipY + pressOffset);
+  ctx.rotate(-0.22);
+  ctx.scale(scale, scale);
+
+  // Soft studio drop shadow
+  ctx.save();
+  ctx.translate(1.2, 2.2);
+  ctx.fillStyle = 'rgba(28, 22, 24, 0.16)';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.roundRect(-1.8, 0, 3.6, 11, 1.8);
+  ctx.roundRect(-2.4, 7.5, 10.6, 8.6, 4.2);
+  ctx.fill();
+  ctx.restore();
+
+  // Sleek burgundy-red cashmere glove body (extended index + compact palm + tucked thumb)
+  const gloveGrad = ctx.createLinearGradient(-2, 0, 8, 17);
+  gloveGrad.addColorStop(0, '#A81D38');
+  gloveGrad.addColorStop(1, '#751126');
+
+  ctx.fillStyle = gloveGrad;
+  ctx.strokeStyle = 'rgba(28, 22, 24, 0.22)';
+  ctx.lineWidth = 0.75;
+
+  ctx.beginPath();
+  // Pointing index finger tip at (0,0)
+  ctx.moveTo(-1.7, 1.8);
+  ctx.quadraticCurveTo(0, -1.2, 1.7, 1.8);
+  ctx.lineTo(2.0, 8.0);
+  // Subtle curled finger ridge
+  ctx.quadraticCurveTo(4.2, 7.2, 5.2, 8.6);
+  ctx.quadraticCurveTo(7.2, 8.0, 8.0, 9.7);
+  ctx.lineTo(8.3, 13.4);
+  ctx.quadraticCurveTo(8.2, 15.8, 6.4, 16.3);
+  ctx.lineTo(-1.2, 16.3);
+  // Tucked thumb silhouette on left
+  ctx.quadraticCurveTo(-4.4, 14.4, -4.4, 11.4);
+  ctx.quadraticCurveTo(-4.3, 9.2, -2.0, 9.8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Soft highlight along pointing index finger edge
+  ctx.strokeStyle = 'rgba(255, 246, 242, 0.28)';
+  ctx.lineWidth = 0.8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-0.5, 1.6);
+  ctx.lineTo(-0.4, 7.2);
+  ctx.stroke();
+
+  // Crisp off-white wool/fur wrist cuff trim
+  ctx.fillStyle = '#FAF8F5';
+  ctx.strokeStyle = '#DDD4C8';
+  ctx.lineWidth = 0.75;
+  ctx.beginPath();
+  ctx.roundRect(-2.1, 15.4, 9.8, 4.1, 2.0);
+  ctx.fill();
+  ctx.stroke();
+
+  // Delicate cuff knit stitch line
+  ctx.strokeStyle = 'rgba(136, 24, 55, 0.22)';
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(-0.6, 17.5);
+  ctx.lineTo(6.2, 17.5);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
  * Draws the flat unrolled oval-ended tartan mat with photorealistic soft shadow,
  * woven texture, rolling edge bevel, and subtle laser/heat-embossed official YM logo.
  */
@@ -614,6 +725,7 @@ export const ChristmasHeroIntro: React.FC<ChristmasHeroIntroProps> = ({
   const [hoveredOpenMat, setHoveredOpenMat] = useState(false);
   const hoveredMatIdRef = useRef<string | null>(null);
   hoveredMatIdRef.current = hoveredMatId;
+  const hasInteractedRef = useRef(false);
 
   // Interactive selection state: null = 4-mat ribbon-tied collection, non-null = single unrolled mat view
   const [openMatId, setOpenMatId] = useState<string | null>(null);
@@ -852,6 +964,41 @@ export const ChristmasHeroIntro: React.FC<ChristmasHeroIntroProps> = ({
         unrolledHitRef.current = null;
       }
 
+      // Brief, delicate red-and-white Christmas gloved cursor click hint near upright mats (1.75s - 4.85s)
+      if (
+        !prefersReduced &&
+        !hasInteractedRef.current &&
+        animT < 0.04 &&
+        elapsedIntro >= 1750 &&
+        elapsedIntro <= 4850
+      ) {
+        const hintT = clamp01((elapsedIntro - 1750) / 3100);
+        // Smooth fade in & fade out
+        const fadeIn = easeOutCubic(clamp01(hintT / 0.18));
+        const fadeOut = clamp01((1 - hintT) / 0.22);
+        const hintAlpha = Math.min(fadeIn, fadeOut) * 0.94;
+
+        // Target point on lower-right side of 2nd upright mat (Beige tartan for crisp contrast)
+        const targetCx = startX + 1 * (rollW + gap) + rollW * 0.16;
+        const targetCy = baseBottomY - rollH * 0.34;
+
+        const approachT = easeOutCubic(clamp01(hintT / 0.3));
+        const tipX = lerp(targetCx + 24, targetCx, approachT);
+        const tipY = lerp(targetCy + 20, targetCy, approachT);
+
+        // Press down cleanly around hintT 0.40..0.64, then ripple outward 0.48..0.86
+        let pressAmount = 0;
+        if (hintT >= 0.4 && hintT <= 0.64) {
+          pressAmount = Math.sin(((hintT - 0.4) / 0.24) * Math.PI);
+        }
+        let rippleProgress = 0;
+        if (hintT >= 0.48 && hintT <= 0.88) {
+          rippleProgress = (hintT - 0.48) / 0.4;
+        }
+
+        drawFestiveGloveCursor(ctx, tipX, tipY, pressAmount, rippleProgress, hintAlpha);
+      }
+
       ctx.restore();
       rafId = requestAnimationFrame(tick);
     };
@@ -867,6 +1014,7 @@ export const ChristmasHeroIntro: React.FC<ChristmasHeroIntroProps> = ({
   }, [onSelectColor]);
 
   const openMatBySpec = (spec: HolidayMatSpec) => {
+    hasInteractedRef.current = true;
     const tr = transitionRef.current;
     onSelectColor(spec.hex);
 
