@@ -11,6 +11,41 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://yogamatturkiye.com.tr/kategori/yoga-studyolari</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://yogamatturkiye.com.tr/kategori/pilates-studyolari</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://yogamatturkiye.com.tr/kategori/otel-wellness-kurumsal</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://yogamatturkiye.com.tr/kategori/yoga-mati</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://yogamatturkiye.com.tr/kategori/pilates-mati</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://yogamatturkiye.com.tr/kategori/seyahat-tipi-mat</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://yogamatturkiye.com.tr/kategori/mat-havlusu</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://yogamatturkiye.com.tr/kategori/yoga-matlari</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -272,6 +307,31 @@
   </url>
   <url>
     <loc>https://yogamatturkiye.com.tr/urunler/pilates-socks</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yogamatturkiye.com.tr/urunler/yoga-bloklari</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yogamatturkiye.com.tr/urunler/mat-havlusu</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yogamatturkiye.com.tr/urunler/yoga-bolster</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yogamatturkiye.com.tr/urunler/meditasyon-zafu-minderi</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://yogamatturkiye.com.tr/urunler/pamuk-yoga-battaniyesi</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
